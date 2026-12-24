@@ -113,3 +113,11 @@ button .px-icon { margin: 0 2px; }
   box-shadow: var(--shadow);
   font-size: 1.1rem;
 }
+
+/* 觸控螢幕：按鈕和「回大廳」至少 44px 高，比較好點；電腦版不變 */
+button, .back { touch-action: manipulation; }
+@media (pointer: coarse) {
+  button, #mute, .modes button { min-width: 44px; min-height: 44px; }
+  .theme-toggle { width: 44px; height: 44px; }
+  .back { padding: 11px 12px 11px 0; margin: -11px 0 1px; }
+}

@@ -155,14 +155,17 @@ function findSafe() {
 }
 
 async function autoPlay() {
+  const round = table.round;
   table.locked = true;
   for (let m = findSafe(); m; m = findSafe()) {
     await new Promise(r => setTimeout(r, 120));
+    if (table.round !== round) return; // 收到一半開了新局
     st.piles[m.to].push(st.piles[m.from].pop());
     table.render(st);
   }
   table.locked = false;
   if (F.every(id => st.piles[id].length === 13)) await win();
+  if (table.round !== round) return;
   save();
   updateHud();
 }
@@ -184,8 +187,10 @@ async function win() {
   store.set(WINS_KEY, wins);
   save();
   updateHud();
+  const round = table.round;
   await new Promise(r => setTimeout(r, 300));
-  await table.celebrate();
+  // 等動畫的時候玩家可能已經開了新局
+  if (table.round !== round || !await table.celebrate()) return;
   table.showMessage(`
     <h2>${px('star')} 你贏了！</h2>
     <p>牌局 #${st.no}・${st.moves} 步・${formatTime(st.elapsed)}</p>

@@ -720,8 +720,12 @@ function drawParticles() {
   }
 }
 
+// 畫布在手機上會縮小，字跟著變小；確保實際顯示至少約 12px
+const readable = size => Math.max(size, 12 * W / (canvas.clientWidth || W));
+
 // 置中文字；有 icon 時把 icon 和文字當成一整塊置中
 function drawText(text, y, size, color = C.text, weight = 600, icon = null) {
+  size = readable(size);
   ctx.fillStyle = color;
   ctx.font = `${weight} ${size}px system-ui, "PingFang TC", sans-serif`;
   if (!icon) {
@@ -757,8 +761,8 @@ function drawDailySummary() {
     const off = official ? official.filter(r => r === 'hit').length : 0;
     drawText(`這是練習成績，今天的正式成績是 ${off} / ${DAILY_ROUNDS}`, 300, 16, C.muted, 400);
   } else {
-    ctx.font = '400 15px system-ui, "PingFang TC", sans-serif';
-    drawLegend(ctx, W / 2, 300, 16, C.muted);
+    ctx.font = `400 ${readable(15)}px system-ui, "PingFang TC", sans-serif`;
+    drawLegend(ctx, W / 2, 300, readable(16), C.muted);
   }
   drawText('明天會有新的題目，記得再來挑戰！', 340, 16, C.muted, 400);
 }
