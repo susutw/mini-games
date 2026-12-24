@@ -152,6 +152,7 @@ class CardTable {
     this.maxCard = maxCard;
     this.state = null;
     this.locked = false;
+    this.round = 0; // 每發一次新局加一，讓上一局還在跑的動畫知道該停了
     this.where = new Map();
     this.pos = new Map();
     this.areas = {};
@@ -182,7 +183,7 @@ class CardTable {
     root.addEventListener('pointerdown', e => this.onDown(e));
     root.addEventListener('pointermove', e => this.onMove(e));
     root.addEventListener('pointerup', e => this.onUp(e));
-    root.addEventListener('pointercancel', () => this.onCancel());
+    root.addEventListener('pointercancel', e => this.onCancel(e));
     window.addEventListener('resize', () => this.layout());
     this.layout();
   }
@@ -215,7 +216,8 @@ class CardTable {
   offsets(p, cards, baseY) {
     const n = cards.length;
     if (p.fan === 'down') {
-      const down = this.ch * 0.11, up = this.ch * 0.27;
+      // 手機上牌比較小，露出多一點才點得準；太長時下面會再壓縮
+      const down = this.ch * 0.11, up = this.ch * (this.cw < 48 ? 0.45 : 0.27);
       let need = 0;
       for (let i = 0; i < n - 1; i++) need += cards[i].up ? up : down;
       const room = this.avail - baseY - this.ch;
@@ -274,11 +276,16 @@ class CardTable {
 
   // 發牌動畫：所有牌從第一個牌堆的位置飛到定位
   deal(state) {
+    this.round++;
+    this.locked = false;
+    this.press = null;
+    if (this.stopParty) this.stopParty();
     this.hideMessage();
     const from = this.pileXY(this.piles[0]);
     for (const el of this.cardEls) {
       el.style.transition = 'none';
       el.style.transitionDelay = '';
+      el.classList.remove('dragging');
       el.style.transform = `translate(${from.x}px, ${from.y}px)`;
       el.style.visibility = '';
       el.dataset.face = 'down';
@@ -320,23 +327,29 @@ class CardTable {
   // ---------- 拖曳 ----------
 
   onDown(e) {
+    // 已經有一根手指按著時，忽略其他手指
+    if (this.press) {
+      if (!e.isPrimary) return;
+      this.onCancel({ pointerId: this.press.pointer }); // 上一次按下沒收到放開，先清掉
+    }
     if (this.locked || e.button > 0 || !this.state) return;
     const cardEl = e.target.closest('.card');
     const slotEl = e.target.closest('.card-slot');
     if (cardEl) {
       const w = this.where.get(+cardEl.dataset.id);
       if (!w) return;
-      this.press = { pile: w.pile, index: w.index, x: e.clientX, y: e.clientY, dragging: false };
-      try { this.root.setPointerCapture(e.pointerId); } catch {}
+      this.press = { pile: w.pile, index: w.index, pointer: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
       e.preventDefault();
     } else if (slotEl) {
-      this.press = { pile: slotEl.dataset.pile, index: -1, x: e.clientX, y: e.clientY, dragging: false };
+      this.press = { pile: slotEl.dataset.pile, index: -1, pointer: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
     }
+    // 在牌桌外放開也要收得到
+    if (this.press) try { this.root.setPointerCapture(e.pointerId); } catch {}
   }
 
   onMove(e) {
     const p = this.press;
-    if (!p || p.index < 0) return;
+    if (!p || p.index < 0 || e.pointerId !== p.pointer) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     if (!p.dragging) {
       if (Math.hypot(dx, dy) < 6) return;
@@ -360,10 +373,10 @@ class CardTable {
     }
   }
 
-  onUp() {
+  onUp(e) {
     const p = this.press;
+    if (!p || e.pointerId !== p.pointer) return;
     this.press = null;
-    if (!p) return;
     if (!p.dragging) {
       this.rules.tap(p.pile, p.index);
       return;
@@ -388,8 +401,9 @@ class CardTable {
     else this.render();
   }
 
-  onCancel() {
-    if (this.press && this.press.dragging) {
+  onCancel(e) {
+    if (!this.press || e.pointerId !== this.press.pointer) return;
+    if (this.press.dragging) {
       this.press.ids.forEach(id => this.cardEls[id].classList.remove('dragging'));
       this.render();
     }
@@ -398,7 +412,9 @@ class CardTable {
 
   // ---------- 勝利動畫：經典的彈跳牌 ----------
 
+  // 播完回傳 true；中途開了新局則回傳 false
   async celebrate() {
+    const round = this.round;
     this.locked = true;
     const founds = this.piles.filter(p => p.slot === 'foundation').map(p => [...this.state.piles[p.id]]);
     const ids = [];
@@ -424,6 +440,10 @@ class CardTable {
         cardSvg(id, Math.round(cw * dpr), Math.round(ch * dpr)).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
       imgs.set(id, img);
     })));
+    if (this.round !== round) {
+      cv.remove();
+      return false;
+    }
 
     return new Promise(resolve => {
       const active = [];
@@ -432,9 +452,11 @@ class CardTable {
         if (done) return;
         done = true;
         cv.remove();
+        this.stopParty = null;
         this.locked = false;
-        resolve();
+        resolve(this.round === round);
       };
+      this.stopParty = finish;
       cv.addEventListener('pointerdown', finish);
       const step = now => {
         if (done) return;

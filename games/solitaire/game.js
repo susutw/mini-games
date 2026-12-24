@@ -153,6 +153,7 @@ async function autoComplete() {
   if (!canAuto() || table.locked) return;
   snapshot();
   table.locked = true;
+  const round = table.round;
   for (;;) {
     let best = null;
     for (const from of T) {
@@ -167,6 +168,7 @@ async function autoComplete() {
     table.render(st);
     updateHud();
     await new Promise(r => setTimeout(r, 70));
+    if (table.round !== round) return; // 收到一半開了新局
   }
   table.locked = false;
   afterMove(false);
@@ -180,8 +182,10 @@ async function win() {
   if (record) store.set(BEST_KEY, st.elapsed);
   save();
   updateHud();
+  const round = table.round;
   await new Promise(r => setTimeout(r, 300));
-  await table.celebrate();
+  // 等動畫的時候玩家可能已經開了新局
+  if (table.round !== round || !await table.celebrate()) return;
   table.showMessage(`
     <h2>${px('star')} 你贏了！</h2>
     <p>${st.moves} 步・${formatTime(st.elapsed)}${record ? '・新紀錄！' : ''}</p>

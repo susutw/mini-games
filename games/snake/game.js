@@ -11,7 +11,7 @@ const DIRS = {
   w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
 };
 
-let snake, dir, nextDir, food, score, timer, paused, over;
+let snake, dir, nextDir, food, score, timer, paused, over, full;
 let best = 0;
 try { best = Number(localStorage.getItem('snake-best')) || 0; } catch {}
 bestEl.textContent = best;
@@ -22,6 +22,7 @@ function reset() {
   score = 0;
   paused = false;
   over = false;
+  full = false;
   scoreEl.textContent = 0;
   placeFood();
 }
@@ -44,6 +45,11 @@ function tick() {
   if (head[0] === food[0] && head[1] === food[1]) {
     score++;
     scoreEl.textContent = score;
+    // 吃滿整個棋盤：沒有空位放食物了，過關
+    if (snake.length === GRID * GRID) {
+      full = true;
+      return gameOver();
+    }
     placeFood();
     // 每吃 5 個加速一次
     if (score % 5 === 0) startLoop();
@@ -77,10 +83,12 @@ function gameOver() {
 
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = cssVar('--food');
-  ctx.beginPath();
-  ctx.arc((food[0] + .5) * CELL, (food[1] + .5) * CELL, CELL * .4, 0, Math.PI * 2);
-  ctx.fill();
+  if (!full) {
+    ctx.fillStyle = cssVar('--food');
+    ctx.beginPath();
+    ctx.arc((food[0] + .5) * CELL, (food[1] + .5) * CELL, CELL * .4, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const head = cssVar('--snake-head'), body = cssVar('--snake');
   snake.forEach(([x, y], i) => {
     ctx.fillStyle = i === 0 ? head : body;
@@ -92,7 +100,7 @@ function draw() {
     ctx.fillStyle = cssVar('--text');
     ctx.textAlign = 'center';
     ctx.font = 'bold 36px system-ui';
-    ctx.fillText('Game Over', canvas.width / 2, canvas.height / 2);
+    ctx.fillText(full ? '全部吃完！' : 'Game Over', canvas.width / 2, canvas.height / 2);
     ctx.font = '18px system-ui';
     ctx.fillText(`分數 ${score}`, canvas.width / 2, canvas.height / 2 + 32);
   }

@@ -295,10 +295,6 @@ function loseLife() {
   wideT = slowT = 0;
   if (lives <= 0) {
     phase = 'over';
-    if (score > best) {
-      best = score;
-      store.set('breakout-best', best);
-    }
     updateHud();
     showBox('遊戲結束', `分數 ${score}・第 ${level} 關`, '再玩一次', 'retry');
     return;
@@ -448,9 +444,14 @@ function hideOverlay() {
 }
 
 function updateHud() {
+  // 一破紀錄就存，中途重新開始或離開也不會不見
+  if (score > best) {
+    best = score;
+    store.set('breakout-best', best);
+  }
   scoreEl.textContent = score;
   levelEl.textContent = level;
-  bestEl.textContent = Math.max(best, score);
+  bestEl.textContent = best;
   livesEl.innerHTML = px('heart').repeat(lives);
   muteBtn.innerHTML = px(sound.muted ? 'sound-off' : 'sound-on');
   pauseBtn.disabled = phase !== 'play' && phase !== 'paused';
