@@ -328,18 +328,23 @@ class CardTable {
 
   onDown(e) {
     // 已經有一根手指按著時，忽略其他手指
-    if (this.press || this.locked || e.button > 0 || !this.state) return;
+    if (this.press) {
+      if (!e.isPrimary) return;
+      this.onCancel({ pointerId: this.press.pointer }); // 上一次按下沒收到放開，先清掉
+    }
+    if (this.locked || e.button > 0 || !this.state) return;
     const cardEl = e.target.closest('.card');
     const slotEl = e.target.closest('.card-slot');
     if (cardEl) {
       const w = this.where.get(+cardEl.dataset.id);
       if (!w) return;
       this.press = { pile: w.pile, index: w.index, pointer: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
-      try { this.root.setPointerCapture(e.pointerId); } catch {}
       e.preventDefault();
     } else if (slotEl) {
       this.press = { pile: slotEl.dataset.pile, index: -1, pointer: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
     }
+    // 在牌桌外放開也要收得到
+    if (this.press) try { this.root.setPointerCapture(e.pointerId); } catch {}
   }
 
   onMove(e) {
