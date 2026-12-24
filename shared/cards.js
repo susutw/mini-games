@@ -216,7 +216,8 @@ class CardTable {
   offsets(p, cards, baseY) {
     const n = cards.length;
     if (p.fan === 'down') {
-      const down = this.ch * 0.11, up = this.ch * 0.27;
+      // 手機上牌比較小，露出多一點才點得準；太長時下面會再壓縮
+      const down = this.ch * 0.11, up = this.ch * (this.cw < 48 ? 0.45 : 0.27);
       let need = 0;
       for (let i = 0; i < n - 1; i++) need += cards[i].up ? up : down;
       const room = this.avail - baseY - this.ch;
